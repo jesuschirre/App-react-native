@@ -1,24 +1,54 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
-import { Stack } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
-import 'react-native-reanimated';
+import { AuthProvider, useAuth } from '@/Context/AuthProvider';
+import { Stack, usePathname, useRouter } from 'expo-router'; // 1. Importamos usePathname
+import { useEffect } from 'react';
+import { ActivityIndicator, View } from 'react-native';
 
-import { useColorScheme } from '@/hooks/use-color-scheme';
 
-export const unstable_settings = {
-  anchor: '(tabs)',
-};
+function LayoutInterno() {
+  const { user, loading } = useAuth();
+  const pathname = usePathname(); // 2. Usamos el pathname en lugar de segments
+  const router = useRouter();
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+  useEffect(() => {
+    if (loading) return;
+
+    // Evaluamos la ruta exacta (mucho más limpio y sin errores de TypeScript)
+    const enPantallaLogin = pathname === '/';
+    const enPantallaRegistro = pathname === '/Registro';
+
+    // Si NO hay usuario y quiere entrar a zonas privadas, al Login
+    if (!user && !enPantallaLogin && !enPantallaRegistro) {
+      router.replace('/');
+    } 
+    // Si SÍ hay usuario y trata de ir al Login/Registro, al Dashboard
+    else if (user && (enPantallaLogin || enPantallaRegistro)) {
+      router.replace('/Dashboard');
+    }
+  }, [user, loading, pathname]); // Actualizamos las dependencias del useEffect
+
+  // Pantalla de carga mientras verifica la sesión
+  if (loading) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: '#FFFFFF' }}>
+        <ActivityIndicator size="large" color="#d6391d" />
+      </View>
+    );
+  }
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <Stack>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
-      </Stack>
-      <StatusBar style="auto" />
-    </ThemeProvider>
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="index" />   
+      <Stack.Screen name="Registro" /> 
+      <Stack.Screen name="Dashboard" /> 
+      <Stack.Screen name="Nuevogasto" /> 
+    </Stack>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <AuthProvider>
+      <LayoutInterno />
+    </AuthProvider>
   );
 }
